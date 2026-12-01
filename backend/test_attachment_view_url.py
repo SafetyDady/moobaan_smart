@@ -85,6 +85,13 @@ class AttachmentViewTests(unittest.TestCase):
     def test_invalid_id(self):
         self.assertEqual(self.client.get('/api/attachments/not-a-uuid/view-url').status_code, 422)
 
+    def test_list_without_trailing_slash_does_not_redirect(self):
+        self.db.query.return_value.filter.return_value.order_by.return_value.all.return_value = []
+        for path in ['/api/attachments', '/api/attachments/']:
+            result = self.client.get(path, params={'entity_type': 'EXPENSE', 'entity_id': 72}, follow_redirects=False)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json(), [])
+
 
 if __name__ == '__main__':
     unittest.main()

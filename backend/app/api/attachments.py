@@ -199,7 +199,8 @@ async def get_presigned_upload_url(
 
 # ===== GET /api/attachments =====
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 async def list_attachments(
     entity_type: str = Query(..., description="PAYIN or EXPENSE"),
     entity_id: int = Query(..., gt=0),

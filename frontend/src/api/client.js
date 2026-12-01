@@ -345,7 +345,7 @@ export const expenseReconciliationAPI = {
 export const attachmentsAPI = {
   viewUrl: (id) => apiClient.get(`/api/attachments/${id}/view-url`),
   presign: (data) => apiClient.post('/api/attachments/presign', data),
-  list: (params) => apiClient.get('/api/attachments/', { params }),
+  list: (params) => apiClient.get('/api/attachments', { params }),
   delete: (id) => apiClient.delete(`/api/attachments/${id}`),
 };
 
