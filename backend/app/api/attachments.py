@@ -24,7 +24,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from typing import Optional
+from urllib.parse import quote
 import boto3
+from botocore.exceptions import ClientError, BotoCoreError
 from botocore.config import Config as BotoConfig
 
 from app.db.session import get_db
@@ -223,6 +225,50 @@ async def list_attachments(
         result.append(d)
 
     return result
+
+
+# ===== GET /api/attachments/{id}/view-url =====
+
+@router.get("/{attachment_id}/view-url")
+def get_attachment_view_url(
+    attachment_id: uuid.UUID,
+    current_user: User = Depends(require_role(["super_admin", "accounting"])),
+    db: Session = Depends(get_db),
+):
+    """Read-only: mint a short-lived URL for an existing private attachment."""
+    from fastapi.responses import JSONResponse
+
+    att = db.query(Attachment).filter(
+        Attachment.id == attachment_id, Attachment.is_deleted == False,
+    ).first()
+    if not att:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+
+    client = _get_r2_client()
+    bucket = os.getenv("R2_BUCKET_NAME", "moobaan-smart-production")
+    try:
+        # A presigned URL alone does not prove the upload exists.
+        client.head_object(Bucket=bucket, Key=att.object_key)
+        content_type = att.content_type if att.content_type in ALLOWED_CONTENT_TYPES else "application/octet-stream"
+        disposition = "inline" if content_type in ALLOWED_CONTENT_TYPES else "attachment"
+        filename = quote(att.original_filename or "attachment", safe="")
+        url = client.generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": bucket, "Key": att.object_key,
+                "ResponseContentType": content_type,
+                "ResponseContentDisposition": f"{disposition}; filename*=UTF-8''{filename}",
+            },
+            ExpiresIn=300,
+        )
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code in {"404", "NoSuchKey", "NotFound"}:
+            raise HTTPException(status_code=404, detail="Attachment file not found") from exc
+        raise HTTPException(status_code=502, detail="Unable to read attachment storage") from exc
+    except BotoCoreError as exc:
+        raise HTTPException(status_code=502, detail="Unable to read attachment storage") from exc
+    return JSONResponse({"url": url, "expires_in": 300}, headers={"Cache-Control": "no-store"})
 
 
 # ===== DELETE /api/attachments/{id} =====

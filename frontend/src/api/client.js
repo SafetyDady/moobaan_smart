@@ -343,6 +343,7 @@ export const expenseReconciliationAPI = {
 
 // Attachments API (Evidence Layer: Invoice/Receipt on R2)
 export const attachmentsAPI = {
+  viewUrl: (id) => apiClient.get(`/api/attachments/${id}/view-url`),
   presign: (data) => apiClient.post('/api/attachments/presign', data),
   list: (params) => apiClient.get('/api/attachments/', { params }),
   delete: (id) => apiClient.delete(`/api/attachments/${id}`),

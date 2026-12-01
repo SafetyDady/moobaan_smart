@@ -293,6 +293,26 @@ export default function Expenses() {
   };
 
   // === Attachment Functions ===
+  const handleViewAttachment = async (attachmentId) => {
+    // Open during the click so browsers do not block the async result.
+    const viewer = window.open('about:blank', '_blank');
+    if (!viewer) {
+      setAttachError(t('expenses.allowFilePopup'));
+      return;
+    }
+    viewer.opener = null;
+    setAttachError('');
+    try {
+      const res = await attachmentsAPI.viewUrl(attachmentId);
+      if (!viewer.closed) viewer.location.replace(res.data.url);
+    } catch (err) {
+      viewer.close();
+      setAttachError(err.response?.status === 404
+        ? t('expenses.attachmentMissing')
+        : t('expenses.attachmentOpenFailed'));
+    }
+  };
+
   const loadAttachments = async (expenseId) => {
     setAttachLoading(true);
     setAttachError('');
@@ -1241,24 +1261,21 @@ export default function Expenses() {
                         {att.file_type}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-white text-sm truncate">{att.filename}</p>
+                        <p className="text-white text-sm truncate">{att.original_filename || att.filename}</p>
                         <p className="text-gray-500 text-xs">
                           {new Date(att.created_at).toLocaleString('th-TH')}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 ml-2 shrink-0">
-                      {att.public_url && (
-                        <a
-                          href={att.public_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          onClick={() => handleViewAttachment(att.id)}
                           className="px-2 py-1 text-xs bg-slate-600 hover:bg-slate-500 text-white rounded"
-                          title="View file"
+                          title={t('expenses.viewAttachment')}
+                          aria-label={t('expenses.viewAttachment')}
                         >
                           <Eye size={16} />
-                        </a>
-                      )}
+                        </button>
                       <button
                         onClick={() => setConfirmDeleteAttach({ open: true, attachmentId: att.id, expenseId: selectedExpense.id })}
                         className="px-2 py-1 text-xs bg-red-600/80 hover:bg-red-600 text-white rounded"
